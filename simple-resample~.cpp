@@ -63,16 +63,19 @@ public:
         std::vector<double> positions;
         std::vector<double> output;
 
-        if (!access_source.length())
+        uintptr_t input_length = access_source.length();
+        
+        if (!input_length)
             return;
         
-        input.resize(access_source.length());
+        input.resize(input_length);
         
-        uintptr_t length = access_source.length() / speed;
+        uintptr_t length = input_length / speed;
         output.resize(length);
         positions.resize(length);
         
-        access_source.read(input.data(), access_source.length(), 0, 0);
+        access_source.read(input.data(), input_length, 0, 0);
+        access_source.release();
         
         // Make positions
         
@@ -83,11 +86,13 @@ public:
         
         // Resample
         
-        fetch fetcher (input.data(), access_source.length());
+        fetch fetcher (input.data(), input_length);
         
-        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, htl::interp_type::none, true);
+        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, mInterpType, true);
         
-        access_target.write(output.data(), length, 0, 0);
+        access_target.resize(length);
+        access_target.write(output.data(), length, 0, 0, 1.0);
+        access_target.setDirty();
         
         outlet_bang(mOutlet);
     }
