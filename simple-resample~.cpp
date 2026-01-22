@@ -15,7 +15,18 @@ public:
     
     static void classInit(t_class *c, t_symbol *nameSpace, const char *classname)
     {
-        CLASS_ATTR_LONG(c, "interp", 0L, SimpleResample, mInterpType);
+        CLASS_ATTR_ATOM_LONG(c, "writechan", 0L, SimpleResample, m_write_chan);
+        CLASS_ATTR_FILTER_MIN(c, "writechan", 1);
+        CLASS_ATTR_LABEL(c,"writechan", 0L, "Buffer Write Channel");
+        
+        CLASS_ATTR_LONG(c, "resize", 0L, SimpleResample, m_resize);
+        CLASS_ATTR_STYLE_LABEL(c,"resize", 0L,"onoff","Buffer Resize");
+        
+        CLASS_ATTR_ATOM_LONG(c, "readchan", 0L, SimpleResample, m_read_chan);
+        CLASS_ATTR_FILTER_MIN(c, "readchan", 1);
+        CLASS_ATTR_LABEL(c,"readchan", 0L, "Buffer Read Channel");
+
+        CLASS_ATTR_LONG(c, "interp", 0L, SimpleResample, m_interp_type);
         CLASS_ATTR_ENUMINDEX(c, "interp", 0L, "none linear hermite bspline lagrange");
         CLASS_ATTR_LABEL(c, "interp", 0L, "Interpolation Type");
         CLASS_ATTR_FILTER_CLIP(c, "interp", 0, 4);
@@ -26,7 +37,10 @@ public:
 
     SimpleResample(t_object *x, t_symbol *sym, long ac, t_atom *av)
     {
-        mOutlet = outlet_new(x, "bang");
+        m_outlet = outlet_new(x, "bang");
+        m_resize = true;
+        m_read_chan = 1;
+        m_write_chan = 1;
     }
     
     void assist(void *b, long m, long a, char *s)
@@ -61,6 +75,8 @@ public:
             double *mData;
         };
         
+        auto channel_offset = [](t_atom_long c) { return static_cast<t_ptr_uint>(c - 1); };
+        
         MaxBufferAccess access_source(*this, s);
         MaxBufferAccess access_target(*this, t);
         
@@ -73,13 +89,22 @@ public:
         if (!input_length)
             return;
         
+        if (m_read_chan > access_source.chans())
+            return;
+        
+        if (m_write_chan > access_target.chans())
+            return;
+        
         input.resize(input_length);
         
         uintptr_t length = input_length / speed;
         output.resize(length);
         positions.resize(length);
         
-        access_source.read(input.data(), input_length, 0, 0);
+        t_ptr_uint read_chan = channel_offset(m_read_chan);
+        t_ptr_uint write_chan = channel_offset(m_write_chan);
+        
+        access_source.read(input.data(), input_length, 0, read_chan);
         access_source.release();
         
         // Make positions
@@ -93,17 +118,23 @@ public:
         
         fetch fetcher (input.data(), input_length);
         
-        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, mInterpType, true);
+        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, m_interp_type, true);
         
-        access_target.resize(length);
-        access_target.write(output.data(), length, 0, 0, 1.0);
+        if (m_resize)
+            access_target.resize(length);
+        
+        access_target.write(output.data(), length, 0, write_chan, 1.0);
         access_target.setDirty();
         
-        outlet_bang(mOutlet);
+        outlet_bang(m_outlet);
     }
-                
-    t_outlet *mOutlet;
-    htl::interp_type mInterpType;
+              
+    t_atom_long m_read_chan;
+    t_atom_long m_write_chan;
+    long m_resize;
+    t_outlet *m_outlet;
+    htl::interp_type m_interp_type;
+    
 };
 
 void ext_main(void *r)
