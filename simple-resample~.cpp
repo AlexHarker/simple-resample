@@ -15,6 +15,11 @@ public:
     
     static void classInit(t_class *c, t_symbol *nameSpace, const char *classname)
     {
+        CLASS_ATTR_LONG(c, "interp", 0L, SimpleResample, mInterpType);
+        CLASS_ATTR_ENUMINDEX(c, "interp", 0L, "none linear hermite bspline lagrange");
+        CLASS_ATTR_LABEL(c, "interp", 0L, "Interpolation Type");
+        CLASS_ATTR_FILTER_CLIP(c, "interp", 0, 4);
+
         class_addmethod(c, (method) &SimpleResample::resample_fixed, "resample", A_SYM, A_SYM, A_FLOAT, 0);
         addMethod<SimpleResample, &SimpleResample::assist>(c, "assist");
     }
@@ -98,6 +103,7 @@ public:
     }
                 
     t_outlet *mOutlet;
+    htl::interp_type mInterpType;
 };
 
 void ext_main(void *r)
