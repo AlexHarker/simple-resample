@@ -56,7 +56,30 @@ public:
         if (getBuffer())
             object_method(getBuffer(), gensym("dirty"));
     }
-
+    
+    void setSampleRate(double sampleRate)
+    {
+        if (!getBuffer())
+            return;
+            
+        t_atom temp_atom[2];
+        atom_setfloat(temp_atom, sampleRate);
+        object_method_typed(getBuffer(), gensym("sr"), 1L, temp_atom, temp_atom + 1);
+    }
+    
+    void resize(t_atom_long length)
+    {
+        if (getBuffer())
+            buffer_unlocksamples(getBuffer());
+        
+        t_atom temp_atom[2];
+        atom_setlong(temp_atom, length);
+        object_method_typed (getBuffer(), gensym("sizeinsamps"), 1L, temp_atom, temp_atom + 1);
+        
+        acquireInternal();
+    }
+    
+    operator bool()                 { return getBuffer(); }
     float *samples() const          { return mSamples; };
     t_ptr_int length() const        { return mLength; }
     long chans() const              { return mChans; }
@@ -75,14 +98,27 @@ public:
         std::fill_n(output + readLength, length - readLength, 0.0);
     }
     
-    void write(const double *input, t_ptr_uint length, t_ptr_uint offset, t_ptr_uint chan)
+    template <typename T>
+    void write(const T *input, t_ptr_uint length, t_ptr_uint offset, t_ptr_uint chan, double mul)
     {
         length = constrainLength(length, chan, offset);
         
         float *samples = mSamples + offset * mChans + chan;
         
         for (size_t i = 0; i < length; i++, samples += mChans)
-            *samples = static_cast<float>(input[i]);
+            *samples = static_cast<float>(input[i] * mul);
+        
+        setDirty();
+    }
+    
+    void writeZeros(t_ptr_uint length, t_ptr_uint offset, t_ptr_uint chan)
+    {
+        length = constrainLength(length, chan, offset);
+        
+        float *samples = mSamples + offset * mChans + chan;
+        
+        for (size_t i = 0; i < length; i++, samples += mChans)
+            *samples = 0.f;
         
         setDirty();
     }
