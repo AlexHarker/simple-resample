@@ -1,0 +1,101 @@
+
+#include "MaxClass_Base.h"
+#include "MaxBuffer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "dependencies/HISSTools_Library/include/table_reader.hpp"
+
+
+class SimpleResample : public MaxClass_Base
+{
+public:
+    
+    static void classInit(t_class *c, t_symbol *nameSpace, const char *classname)
+    {
+        class_addmethod(c, (method) &SimpleResample::resample_fixed, "resample", A_SYM, A_SYM, A_FLOAT, 0);
+        addMethod<SimpleResample, &SimpleResample::assist>(c, "assist");
+    }
+
+    SimpleResample(t_object *x, t_symbol *sym, long ac, t_atom *av)
+    {
+        mOutlet = outlet_new(x, "bang");
+    }
+    
+    void assist(void *b, long m, long a, char *s)
+    {
+        if (m == ASSIST_OUTLET)
+        {
+            sprintf(s,"(bang) Complete" );
+        }
+        else
+        {
+            sprintf(s,"(messages) Instructions" );
+        }
+    }
+    
+    static void resample_fixed(void *x, t_symbol *s, t_symbol *t, double speed)
+    {
+        static_cast<SimpleResample *>(x)->resample(s, t, speed);
+    }
+    
+    void resample(t_symbol *s, t_symbol *t, double speed)
+    {
+        struct fetch : public htl::table_fetcher<double>
+        {
+            fetch(double *data, intptr_t size)
+            : table_fetcher(size, 1.0), mData(data) {}
+            
+            t_sample& operator()(intptr_t offset)
+            {
+                return mData[offset];
+            }
+            
+            double *mData;
+        };
+        
+        MaxBufferAccess access_source(*this, s);
+        MaxBufferAccess access_target(*this, t);
+        
+        std::vector<double> input;
+        std::vector<double> positions;
+        std::vector<double> output;
+
+        if (!access_source.length())
+            return;
+        
+        input.resize(access_source.length());
+        
+        uintptr_t length = access_source.length() / speed;
+        output.resize(length);
+        positions.resize(length);
+        
+        access_source.read(input.data(), access_source.length(), 0, 0);
+        
+        // Make positions
+        
+        double pos = 0.0;
+        
+        for (auto i = 0; i < length; i++, pos += speed)
+            positions[i] = pos;
+        
+        // Resample
+        
+        fetch fetcher (input.data(), access_source.length());
+        
+        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, htl::interp_type::none, true);
+        
+        access_target.write(output.data(), length, 0, 0);
+        
+        outlet_bang(mOutlet);
+    }
+                
+    t_outlet *mOutlet;
+};
+
+void ext_main(void *r)
+{
+    SimpleResample::makeClass<SimpleResample>(CLASS_BOX, "simple-resample~");
+}
