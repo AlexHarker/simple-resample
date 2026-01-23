@@ -87,13 +87,22 @@ public:
         uintptr_t input_length = access_source.length();
         
         if (!input_length)
+        {
+            object_error(*this, "Source buffer has no valid contents");
             return;
+        }
         
         if (m_read_chan > access_source.chans())
+        {
+            object_error(*this, "Source buffer doesn't have enough channels");
             return;
+        }
         
         if (m_write_chan > access_target.chans())
+        {
+            object_error(*this, "Target buffer doesn't have enough channels");
             return;
+        }
         
         input.resize(input_length);
         
