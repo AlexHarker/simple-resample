@@ -19,6 +19,9 @@ public:
         CLASS_ATTR_FILTER_MIN(c, "writechan", 1);
         CLASS_ATTR_LABEL(c,"writechan", 0L, "Buffer Write Channel");
         
+        CLASS_ATTR_LONG(c, "multichannel", 0L, SimpleResample, m_multichannel);
+        CLASS_ATTR_STYLE_LABEL(c,"multichannel", 0L,"onoff","Resample All Channels");
+        
         CLASS_ATTR_LONG(c, "resize", 0L, SimpleResample, m_resize);
         CLASS_ATTR_STYLE_LABEL(c,"resize", 0L,"onoff","Buffer Resize");
         
@@ -39,6 +42,7 @@ public:
     {
         m_outlet = outlet_new(x, "bang");
         m_resize = true;
+        m_multichannel = true;
         m_read_chan = 1;
         m_write_chan = 1;
     }
@@ -107,7 +111,7 @@ public:
         MaxBufferAccess access_source(*this, source);
         MaxBufferAccess access_target(*this, target);
         
-        std::vector<double> input;
+        std::vector<std::vector<double>> inputs;
         std::vector<double> positions;
         std::vector<double> output;
 
@@ -120,28 +124,31 @@ public:
             return;
         }
         
-        if (m_read_chan > access_source.chans())
+        if (!access_source.chans() || (!m_multichannel && (m_read_chan > access_source.chans())))
         {
             object_error(*this, "Source buffer doesn't have enough channels");
             return;
         }
         
-        if (m_write_chan > access_target.chans())
+        if (!access_target.chans() || (!m_multichannel && (m_write_chan > access_target.chans())))
         {
             object_error(*this, "Target buffer doesn't have enough channels");
             return;
         }
         
-        input.resize(input_length);
+        t_ptr_uint read_chan = m_multichannel ? 0 : channel_offset(m_read_chan);
+        t_ptr_uint write_chan = m_multichannel ? 0 : channel_offset(m_write_chan);
+        t_ptr_uint n_chans = m_multichannel ? access_source.chans() : 1;
+        
+        inputs.resize(n_chans);
         output.resize(length);
         positions.resize(length);
         
-        t_ptr_uint read_chan = channel_offset(m_read_chan);
-        t_ptr_uint write_chan = channel_offset(m_write_chan);
+        double sample_rate = access_source.sampleRate();
         
-        access_source.read(input.data(), input_length, 0, read_chan);
-        access_source.release();
-        
+        for (auto it = inputs.begin(); it != inputs.end(); it++)
+            it->resize(input_length);
+
         // Make positions
         
         double pos = 0.0;
@@ -149,16 +156,34 @@ public:
         for (auto i = 0; i < length; i++, pos += speed)
             positions[i] = pos;
         
-        // Resample
+        for (auto i = 0; i < n_chans; i++)
+            access_source.read(inputs[i].data(), input_length, 0, read_chan + i);
         
-        fetch fetcher (input.data(), input_length);
-        
-        table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, m_interp_type, true);
-        
+        access_source.release();
+                
         if (m_resize)
-            access_target.resize(length);
+        {
+            if (access_target.sampleRate() != sample_rate)
+                access_target.setSampleRate(sample_rate);
+            
+            if (m_multichannel)
+                access_target.resize(length, n_chans);
+            else
+                access_target.resize(length);
+        }
         
-        access_target.write(output.data(), length, 0, write_chan, 1.0);
+        for (auto i = 0; i < n_chans; i++)
+        {
+            if (i >= access_target.chans())
+                break;
+            
+            // Resample channel by channel
+            
+            fetch fetcher (inputs[i].data(), input_length);
+            table_read_zeropad(fetcher, output.data(), positions.data(), length, 1.0, m_interp_type, true);
+            access_target.write(output.data(), length, 0, write_chan + i, 1.0);
+        }
+        
         access_target.setDirty();
         
         outlet_bang(m_outlet);
@@ -167,6 +192,7 @@ public:
     t_atom_long m_read_chan;
     t_atom_long m_write_chan;
     long m_resize;
+    long m_multichannel;
     t_outlet *m_outlet;
     htl::interp_type m_interp_type;
 };
