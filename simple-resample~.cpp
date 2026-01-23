@@ -144,6 +144,8 @@ public:
         output.resize(length);
         positions.resize(length);
         
+        double sample_rate = access_source.sampleRate();
+        
         for (auto it = inputs.begin(); it != inputs.end(); it++)
             it->resize(input_length);
 
@@ -161,8 +163,8 @@ public:
                 
         if (m_resize)
         {
-            if (access_source.sampleRate() != access_target.sampleRate())
-                access_target.setSampleRate(access_source.sampleRate());
+            if (access_target.sampleRate() != sample_rate)
+                access_target.setSampleRate(sample_rate);
             
             if (m_multichannel)
                 access_target.resize(length, n_chans);
