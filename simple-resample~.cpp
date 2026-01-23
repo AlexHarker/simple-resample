@@ -158,11 +158,14 @@ public:
             access_source.read(inputs[i].data(), input_length, 0, read_chan + i);
         
         access_source.release();
-        
-        // FIX - resize channels?
-        
+                
         if (m_resize)
-            access_target.resize(length);
+        {
+            if (m_multichannel)
+                access_target.resize(length, n_chans);
+            else
+                access_target.resize(length);
+        }
         
         for (auto i = 0; i < n_chans; i++)
         {

@@ -67,14 +67,17 @@ public:
         object_method_typed(getBuffer(), gensym("sr"), 1L, temp_atom, temp_atom + 1);
     }
     
-    void resize(t_atom_long length)
+    void resize(t_atom_long length, t_atom_long chans = 0)
     {
         if (getBuffer())
             buffer_unlocksamples(getBuffer());
         
+        // N.B. if chans == 0 the number of channels is left intact
+        
         t_atom temp_atom[2];
-        atom_setlong(temp_atom, length);
-        object_method_typed (getBuffer(), gensym("sizeinsamps"), 1L, temp_atom, temp_atom + 1);
+        atom_setlong(temp_atom + 1, chans);
+        atom_setlong(temp_atom + 0, length);
+        object_method_typed(getBuffer(), gensym("sizeinsamps"), chans ? 2L : 1L, temp_atom, nullptr);
         
         acquireInternal();
     }
