@@ -112,7 +112,8 @@ public:
         std::vector<double> output;
 
         uintptr_t input_length = access_source.length();
-        
+        uintptr_t length = input_length / speed;
+
         if (!input_length)
         {
             object_error(*this, "Source buffer has no valid contents");
@@ -132,8 +133,6 @@ public:
         }
         
         input.resize(input_length);
-        
-        uintptr_t length = input_length / speed;
         output.resize(length);
         positions.resize(length);
         
@@ -170,7 +169,6 @@ public:
     long m_resize;
     t_outlet *m_outlet;
     htl::interp_type m_interp_type;
-    
 };
 
 void ext_main(void *r)
