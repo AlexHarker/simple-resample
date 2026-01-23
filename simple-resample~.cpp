@@ -124,13 +124,13 @@ public:
             return;
         }
         
-        if (!access_source.chans() || !(m_multichannel && (m_read_chan > access_source.chans())))
+        if (!access_source.chans() || (!m_multichannel && (m_read_chan > access_source.chans())))
         {
             object_error(*this, "Source buffer doesn't have enough channels");
             return;
         }
         
-        if (!access_target.chans() || !(m_multichannel && (m_write_chan > access_target.chans())))
+        if (!access_target.chans() || (!m_multichannel && (m_write_chan > access_target.chans())))
         {
             object_error(*this, "Target buffer doesn't have enough channels");
             return;
