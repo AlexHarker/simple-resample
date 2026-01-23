@@ -31,7 +31,7 @@ public:
         CLASS_ATTR_LABEL(c, "interp", 0L, "Interpolation Type");
         CLASS_ATTR_FILTER_CLIP(c, "interp", 0, 4);
 
-        class_addmethod(c, (method) &SimpleResample::resample_fixed, "resample", A_SYM, A_SYM, A_FLOAT, 0);
+        addMethod<SimpleResample, &SimpleResample::resample_fixed>(c, "resample");
         addMethod<SimpleResample, &SimpleResample::assist>(c, "assist");
     }
 
@@ -55,12 +55,17 @@ public:
         }
     }
     
-    static void resample_fixed(void *x, t_symbol *s, t_symbol *t, double speed)
+    void resample_fixed(t_symbol *s, long ac, t_atom *av)
     {
-        static_cast<SimpleResample *>(x)->resample(s, t, speed);
+        defer(*this, (method) &SimpleResample::resample_internal, s, ac, av);
     }
     
-    void resample(t_symbol *s, t_symbol *t, double speed)
+    static void resample_internal(SimpleResample *x, t_symbol *s, long ac, t_atom *av)
+    {
+        x->resample(s,ac, av);
+    }
+    
+    void resample(t_symbol *ssss, long ac, t_atom *av)
     {
         struct fetch : public htl::table_fetcher<double>
         {
@@ -75,10 +80,32 @@ public:
             double *mData;
         };
         
+        if (ac < 3)
+        {
+            object_error(*this, "not enough arguments to message resample");
+            return;
+        }
+        
+        if (atom_gettype(av) != A_SYM || atom_gettype(av + 1) != A_SYM)
+        {
+            object_error(*this, "incorrect arguments to message resample");
+            return;
+        }
+        
+        if (atom_gettype(av + 2) == A_SYM || (atom_getfloat(av + 2) <= 0.0))
+        {
+            object_error((*this), "invalid speed argument to message resample");
+            return;
+        }
+        
+        t_symbol *source = atom_getsym(av);
+        t_symbol *target = atom_getsym(av + 1);
+        double speed = atom_getfloat(av + 2);
+        
         auto channel_offset = [](t_atom_long c) { return static_cast<t_ptr_uint>(c - 1); };
         
-        MaxBufferAccess access_source(*this, s);
-        MaxBufferAccess access_target(*this, t);
+        MaxBufferAccess access_source(*this, source);
+        MaxBufferAccess access_target(*this, target);
         
         std::vector<double> input;
         std::vector<double> positions;
