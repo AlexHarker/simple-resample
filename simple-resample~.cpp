@@ -161,6 +161,9 @@ public:
                 
         if (m_resize)
         {
+            if (access_source.sampleRate() != access_target.sampleRate())
+                access_target.setSampleRate(access_source.sampleRate());
+            
             if (m_multichannel)
                 access_target.resize(length, n_chans);
             else
