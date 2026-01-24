@@ -21,10 +21,10 @@ ENDIF()
 
 IF (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
   # Flags for Clang
-  set(CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wno-ignored-attributes -Wno-strict-aliasing -Wno-invalid-offsetof -Wno-deprecated-declarations -Werror")
+  set(CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wno-ignored-attributes -Wno-strict-aliasing -Wno-invalid-offsetof -Wno-deprecated-declarations -Wno-cast-function-type-mismatch -Werror")
 ELSEIF (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   # Flags for GCC
-  set(CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wno-ignored-attributes -Wno-strict-aliasing -Wno-cast-function-type -Wno-class-memaccess -Wno-invalid-offsetof -Wno-deprecated-declarations -Werror")
+  set(CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused-parameter -Wno-unused-function -Wno-ignored-attributes -Wno-strict-aliasing -Wno-cast-function-type -Wno-class-memaccess -Wno-invalid-offsetof -Wno-deprecated-declarations -Wno-cast-function-type-mismatch -Werror")
 ELSEIF (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   # Flags for Visual Studio C++
 ENDIF()
