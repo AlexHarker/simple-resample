@@ -155,10 +155,10 @@ public:
         
         double pos = 0.0;
         
-        for (auto i = 0; i < length; i++, pos += speed)
+        for (uintptr_t i = 0; i < length; i++, pos += speed)
             positions[i] = pos;
         
-        for (auto i = 0; i < n_chans; i++)
+        for (uintptr_t i = 0; i < n_chans; i++)
             access_source.read(inputs[i].data(), input_length, 0, read_chan + i);
         
         access_source.release();
@@ -174,9 +174,9 @@ public:
                 access_target.resize(length);
         }
         
-        for (auto i = 0; i < n_chans; i++)
+        for (uintptr_t i = 0; i < n_chans; i++)
         {
-            if (i >= access_target.chans())
+            if (i >= static_cast<uintptr_t>(access_target.chans()))
                 break;
             
             // Resample channel by channel
