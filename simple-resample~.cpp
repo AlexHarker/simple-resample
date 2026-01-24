@@ -49,13 +49,15 @@ public:
     
     void assist(void *b, long m, long a, char *s)
     {
+        static constexpr int maxAssist = 256;
+
         if (m == ASSIST_OUTLET)
         {
-            sprintf(s,"(bang) Complete" );
+            snprintf(s, maxAssist, "(bang) Complete" );
         }
         else
         {
-            sprintf(s,"(messages) Instructions" );
+            snprintf(s, maxAssist, "(messages) Instructions" );
         }
     }
     
