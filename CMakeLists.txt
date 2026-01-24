@@ -32,12 +32,6 @@ ENDIF()
 set(OBJECT_SOURCE ${CMAKE_CURRENT_LIST_DIR})
 set(INCLUDE_BASE ${CMAKE_CURRENT_LIST_DIR}/dependencies/base)
 
-include_directories( 
-  "${MAX_SDK_BASE_DIR}/c74support/max-includes"
-  "${MAX_SDK_BASE_DIR}/c74support/msp-includes"
-  "${INCLUDE_BASE}"
-)
-
 include("${MAX_SDK_BASE_DIR}/script/max-pretarget.cmake")
 set_platform_overrides()
 
