@@ -1,6 +1,6 @@
 
-#include "MaxClass_Base.h"
-#include "MaxBuffer.h"
+#include <MaxClass_Base.h>
+#include <MaxBuffer.h>
 
 #include <algorithm>
 #include <cmath>
