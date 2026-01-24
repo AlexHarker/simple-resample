@@ -31,12 +31,13 @@ ENDIF()
 
 set(OBJECT_SOURCE ${CMAKE_CURRENT_LIST_DIR})
 set(INCLUDE_BASE ${CMAKE_CURRENT_LIST_DIR}/dependencies/basic)
+set(CMAKE_CURRENT_SOURCE_DIR simple-resample_tilde)
 
 include("${MAX_SDK_BASE_DIR}/script/max-pretarget.cmake")
 set_platform_overrides()
 
 include_directories("${MAX_SDK_INCLUDES}" "${MAX_SDK_MSP_INCLUDES}" "${INCLUDE_BASE}")
 
-add_library(simple-resample MODULE "${CMAKE_CURRENT_LIST_DIR}/simple-resample~.cpp")
+add_library(simple-resample_tilde MODULE "${CMAKE_CURRENT_LIST_DIR}/simple-resample~.cpp")
 
 include("${MAX_SDK_BASE_DIR}/script/max-posttarget.cmake")
