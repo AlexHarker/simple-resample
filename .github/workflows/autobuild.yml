@@ -1,4 +1,6 @@
 name: build-github
+permissions:
+  contents: write
 on: 
   push:
     # Pattern matched against refs/tags
