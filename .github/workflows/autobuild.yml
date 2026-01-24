@@ -20,12 +20,6 @@ jobs:
       - name: Build windows externals
         run: | 
              cd simple-resample
-             ls 
-             cd dependencies
-             ls
-             cd basic 
-             ls
-             cd simple-resample
              mkdir build
              cd build
              cmake .. -DCMAKE_BUILD_TYPE=Release
