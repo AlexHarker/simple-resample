@@ -1,0 +1,111 @@
+name: build-github
+on: 
+  push:
+    # Pattern matched against refs/tags
+    tags:        
+      - '**'
+env: 
+  MXO_GLOB: -e mxo
+jobs:
+  deploy-win:
+    runs-on: windows-2019
+    steps:
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v1.1
+      - name: Checkout main repo
+        uses: actions/checkout@v4
+        with:
+          path: "simple-resample"
+          submodules: recursive
+      - name: Build windows externals
+        run: | 
+             cd simple-resample
+             mkdir build
+             cd build
+             cmake .. -DCMAKE_BUILD_TYPE=Release
+             cmake --build .
+      - name: Upload windows builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-win-simple-resample
+          path: "simple-resample/build/_Package_/simple-resample~/externals/WIN/"
+  deploy-mac:
+    runs-on: macos-latest
+    needs: deploy-win
+    env:
+      release_notes: ${{ github.workspace }}/hirt/.github/releases/release-notes-${{ github.ref_name }}.txt
+      testing_version: ${{ contains(github.ref_name, 'rc') }}
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v4
+        with:
+          path: "simple-resample"
+          submodules: recursive
+      - name: Download windows builds
+        uses: actions/download-artifact@v4
+        with:
+          name: deploy-win-simple-resample
+          path: "simple-resample/build/_Package_/simple-resample~/externals/WIN/"
+      - name: Build mac externals
+        run: |
+             cd simple-resample/build
+             cmake .. -DCMAKE_BUILD_TYPE=Release
+             make
+      - name: Setup keychain and identities
+        shell: bash
+        env:  
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APP_SPECIFIC_PWD: ${{ secrets.APP_SPECIFIC_PWD }}
+          CERT_PWD: ${{ secrets.CERT_PWD }}
+          CERT_BASE64: ${{ secrets.CERT_BASE64}}
+          CERTPATH: ${{ runner.temp }}/certificate.p12
+          KEYCHAINPWD: temporarykeychainpassword
+          KEYCHAINPATH: ${{ runner.temp }}/app-signing.keychain-db
+         # create and setup a temporary keychain, then decode the certificate and setup creditials for codesigning and notarization
+        run: |
+             security create-keychain -p "$KEYCHAINPWD" "$KEYCHAINPATH"
+             security list-keychain -d user -s "$KEYCHAINPATH"
+             security set-keychain-settings "$KEYCHAINPATH"
+             security unlock-keychain -p "$KEYCHAINPWD" "$KEYCHAINPATH"
+             echo -n "$CERT_BASE64" | base64 --decode --output $CERTPATH
+             security import "$CERTPATH" -P "$CERT_PWD" -A -t cert -f pkcs12 -k "$KEYCHAINPATH" -T /usr/bin/codesign
+             security set-key-partition-list -S apple-tool:,apple:, -s -k "$KEYCHAINPATH" -D "$CERT_BASE64" -t private "$KEYCHAINPATH"
+             xcrun notarytool store-credentials "EXP-NOTARIZE" --apple-id $APPLE_ID --team-id $TEAM_ID --password $APP_SPECIFIC_PWD
+      - name: Mac builds notarization
+        shell: bash
+        # install fd /cd to package make temp folder with mxos / sign mxos / copy to folder / zip / notarize upload / deleete temps / staple
+        run: |
+             brew install fd
+             cd simple-resample/build/_Package_/simple-resample~
+             mkdir -p Notarization
+             fd $MXO_GLOB -E .git -I
+             fd $MXO_GLOB -E .git -I -x codesign --force --timestamp --sign "Developer ID Application" {}
+             fd $MXO_GLOB -E .git -I -x ditto {} Notarization/{/} 
+             /usr/bin/ditto -c -k --keepParent Notarization Notarization.zip
+             xcrun notarytool submit Notarization.zip --keychain-profile "EXP-NOTARIZE" --wait
+             rm -rf Notarization Notarization.zip
+             fd $MXO_GLOB -E .git -I -x xcrun stapler staple {}  
+      - name: Make zip
+        run:  |
+              cd simple-resample/build/_Package_/
+              zip -r ../simple-resample~.zip "simple-resample~"
+      - name: "Check Release Notes Existence"
+        uses: andstor/file-existence-action@v2
+        id: release_notes_check
+        with:
+          files: ${{ env.release_notes }}
+      - name: Make release
+        uses: "softprops/action-gh-release@v1"
+        with:
+          prerelease: ${{ env.testing_version }}
+          fail_on_unmatched_files: true
+          files: simple-resample/build/simple-resample~.zip
+          target_commitish: ${{ github.sha }}
+          body_path: ${{ steps.release_notes_check.outputs.files_exists == 'true' && env.release_notes || '' }}
+          body: |
+                This is an automated build of the simple-resample~ external.
+                ${{ env.testing_version == 'true' && 'This version is intended for further testing (not a stable version).' || 'This is a stable release version.' }}
+                Download the zip below to install the package.
+          generate_release_notes: true
+    
