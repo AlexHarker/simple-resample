@@ -30,7 +30,7 @@ ELSEIF (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 ENDIF()
 
 set(OBJECT_SOURCE ${CMAKE_CURRENT_LIST_DIR})
-set(INCLUDE_BASE ${CMAKE_CURRENT_LIST_DIR}/dependencies/base)
+set(INCLUDE_BASE ${CMAKE_CURRENT_LIST_DIR}/dependencies/basic)
 
 include("${MAX_SDK_BASE_DIR}/script/max-pretarget.cmake")
 set_platform_overrides()
